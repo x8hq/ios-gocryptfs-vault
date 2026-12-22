@@ -1,0 +1,27 @@
+import Foundation
+
+enum glyph {
+    static let vault = "\u{e2c5}"
+    static let lock = "\u{f023}"
+    static let unlock = "\u{f3c1}"
+    static let folder = "\u{f07b}"
+    static let folder_open = "\u{f07c}"
+    static let file = "\u{f15b}"
+    static let plus = "\u{f067}"
+    static let trash = "\u{f1f8}"
+    static let pen = "\u{f304}"
+    static let share = "\u{f064}"
+    static let back = "\u{f060}"
+    static let server = "\u{f233}"
+    static let phone = "\u{f3cd}"
+    static let key = "\u{f084}"
+    static let folder_plus = "\u{f65e}"
+    static let file_import = "\u{f56f}"
+    static let right = "\u{f054}"
+    static let photos = "\u{f302}"
+    static let spin = "\u{f1ce}"
+    static let warn = "\u{f06a}"
+    static let check = "\u{f00c}"
+    static let xmark = "\u{f00d}"
+    static let eye = "\u{f06e}"
+}
