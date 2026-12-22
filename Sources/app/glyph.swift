@@ -19,7 +19,6 @@ enum glyph {
     static let file_import = "\u{f56f}"
     static let right = "\u{f054}"
     static let photos = "\u{f302}"
-    static let spin = "\u{f1ce}"
     static let warn = "\u{f06a}"
     static let check = "\u{f00c}"
     static let xmark = "\u{f00d}"
