@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     container: swift:6.2
     steps:
-      - name: Checkout
+      - name: checkout
         uses: actions/checkout@v6
 
-      - name: Test the vault code
+      - name: test
         run: swift test
