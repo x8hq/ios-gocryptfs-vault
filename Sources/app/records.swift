@@ -36,9 +36,3 @@ struct crumb: Hashable {
     let name: String
     let node: String
 }
-
-struct banner: Identifiable {
-    let id = UUID()
-    let ok: Bool
-    let text: String
-}

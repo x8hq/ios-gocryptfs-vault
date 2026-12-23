@@ -22,5 +22,6 @@ enum glyph {
     static let warn = "\u{f06a}"
     static let check = "\u{f00c}"
     static let xmark = "\u{f00d}"
+    static let more = "\u{f141}"
     static let eye = "\u{f06e}"
 }

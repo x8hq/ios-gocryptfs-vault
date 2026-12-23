@@ -31,9 +31,11 @@ struct home_view: View {
     var body: some View {
         VStack(spacing: 16) {
             _00310_header()
+            if let note = model.note {
+                banner_view(note: note) { model.note = nil }
+            }
             ScrollView {
                 VStack(spacing: 16) {
-                    if let note = model.note { banner_view(note: note) }
                     switch mode {
                     case .list: _00311_list()
                     case .create: _00312_create()
@@ -45,16 +47,15 @@ struct home_view: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 8)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder], allowsMultipleSelection: false) { result in
+            if case .failure(let error) = result { model._00203_fail(error) }
             guard case .success(let urls) = result, let url = urls.first else { return }
             if picker == .create_parent {
                 let wanted = name.trimmingCharacters(in: .whitespaces)
                 let pass = password
                 Task {
                     await model._00211_create_in_folder(url, name: wanted, password: pass)
-                    _00316_reset()
+                    if model.session != nil { _00316_reset() }
                 }
             } else {
                 model._00212_add_folder(url)
@@ -75,71 +76,43 @@ struct home_view: View {
     }
 
     func _00310_header() -> some View {
-        VStack(spacing: 8) {
-            Text(glyph.vault)
-                .font(_00013_icon(28))
-                .foregroundStyle(palette.gold)
-            Text("Vault")
-                .font(_00012_mono_bold(24))
-                .tracking(4)
-                .foregroundStyle(palette.gold)
-            Text("gocryptfs vaults, your keys")
-                .font(_00011_mono(12))
-                .foregroundStyle(palette.muted)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.top, 8)
+        _00306_header(glyph.vault, "VAULT", "gocryptfs vaults, your keys")
     }
 
     func _00311_list() -> some View {
         VStack(spacing: 16) {
             HStack(spacing: 8) {
-                Button { _00316_reset(); mode = .create } label: { _00302_outline(glyph.plus, "NEW VAULT") }
-                    .buttonStyle(.plain)
-                Button { _00316_reset(); mode = .add } label: { _00302_outline(glyph.folder_open, "ADD EXISTING") }
-                    .buttonStyle(.plain)
+                Button { _00319_leave(); mode = .create } label: { _00302_outline(glyph.plus, "NEW VAULT") }
+                    .buttonStyle(flat_button_style())
+                Button { _00319_leave(); mode = .add } label: { _00302_outline(glyph.folder_open, "ADD EXISTING") }
+                    .buttonStyle(flat_button_style())
             }
             if model.records.isEmpty {
                 _00304_hint("no vaults yet. make a new one, or add a folder made with gocryptfs -init.")
             }
             ForEach(model.records) { record in
-                Button {
-                    chosen = record
-                    password = ""
-                    model.note = nil
-                    mode = .unlock
-                } label: {
-                    HStack(spacing: 12) {
-                        Text(record.icon)
-                            .font(_00013_icon(16))
-                            .foregroundStyle(palette.gold)
-                            .frame(width: 24)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(record.name)
-                                .font(_00012_mono_bold(14))
-                                .foregroundStyle(palette.text)
-                                .lineLimit(1)
-                            Text(record.place)
-                                .font(_00011_mono(11))
-                                .foregroundStyle(palette.muted)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                        Text(glyph.lock)
-                            .font(_00013_icon(14))
-                            .foregroundStyle(palette.gold_dim)
+                HStack(spacing: 0) {
+                    Button {
+                        chosen = record
+                        password = ""
+                        model.note = nil
+                        mode = .unlock
+                    } label: {
+                        row_view(icon: record.icon, title: record.name, detail: record.place)
                     }
-                    .padding(16)
-                    .background(palette.card)
-                    .overlay(Rectangle().stroke(palette.line, lineWidth: 2))
+                    .buttonStyle(flat_button_style())
+                    .accessibilityHint("Opens the password screen")
+                    _00323_more(record.name) { _00324_record_menu(record) }
                 }
-                .buttonStyle(.plain)
-                .contextMenu {
-                    Button(role: .destructive) { forgetting = record } label: {
-                        Label(record.kind == .app ? "Delete vault" : "Remove from list", systemImage: "trash")
-                    }
-                }
+                ._00308_card()
+                .contextMenu { _00324_record_menu(record) }
             }
+        }
+    }
+
+    func _00324_record_menu(_ record: vault_record) -> some View {
+        Button(role: .destructive) { forgetting = record } label: {
+            Label(record.kind == .app ? "Delete vault" : "Remove from list", systemImage: "trash")
         }
     }
 
@@ -186,11 +159,11 @@ struct home_view: View {
             } label: {
                 _00303_primary(glyph.key, model.busy ? "MAKING KEYS" : (kind == .files ? "PICK FOLDER" : "CREATE"), busy: model.busy)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(flat_button_style(busy: model.busy))
             .disabled(!ready || model.busy)
-            .opacity(ready ? 1 : 0.5)
-            Button { _00316_reset() } label: { _00302_outline(glyph.back, "CANCEL") }
-                .buttonStyle(.plain)
+            Button { _00319_leave() } label: { _00302_outline(glyph.back, "CANCEL") }
+                .buttonStyle(flat_button_style())
+                .disabled(model.busy)
         }
     }
 
@@ -218,7 +191,7 @@ struct home_view: View {
                 } label: {
                     _00303_primary(glyph.server, model.busy ? "CHECKING" : "ADD", busy: model.busy)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(flat_button_style(busy: model.busy))
                 .disabled(URL(string: server_url)?.scheme?.hasPrefix("http") != true || model.busy)
             } else {
                 _00304_hint("pick the vault folder itself, the one holding gocryptfs.conf. icloud drive, on my iphone or any files provider works.")
@@ -228,37 +201,30 @@ struct home_view: View {
                 } label: {
                     _00303_primary(glyph.folder_open, "PICK FOLDER", busy: false)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(flat_button_style())
             }
-            Button { _00316_reset() } label: { _00302_outline(glyph.back, "CANCEL") }
-                .buttonStyle(.plain)
+            Button { _00319_leave() } label: { _00302_outline(glyph.back, "CANCEL") }
+                .buttonStyle(flat_button_style())
+                .disabled(model.busy)
         }
     }
 
     func _00314_unlock() -> some View {
         VStack(spacing: 16) {
             if let record = chosen {
-                HStack(spacing: 12) {
-                    Text(record.icon).font(_00013_icon(16)).foregroundStyle(palette.gold).frame(width: 24)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(record.name).font(_00012_mono_bold(14)).foregroundStyle(palette.text)
-                        Text(record.place).font(_00011_mono(11)).foregroundStyle(palette.muted).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(16)
-                .background(palette.card)
-                .overlay(Rectangle().stroke(palette.gold, lineWidth: 2))
+                row_view(icon: record.icon, title: record.name, detail: record.place)
+                    ._00308_card(palette.gold)
                 field_view(label: "PASSWORD", text: $password, secret: true)
                     .onSubmit { _00318_unlock(record) }
                 Button { _00318_unlock(record) } label: {
                     _00303_primary(glyph.unlock, model.busy ? "UNLOCKING" : "UNLOCK", busy: model.busy)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(flat_button_style(busy: model.busy))
                 .disabled(password.isEmpty || model.busy)
             }
-            Button { _00316_reset() } label: { _00302_outline(glyph.back, "BACK") }
-                .buttonStyle(.plain)
+            Button { _00319_leave() } label: { _00302_outline(glyph.back, "BACK") }
+                .buttonStyle(flat_button_style())
+                .disabled(model.busy)
         }
     }
 
@@ -280,6 +246,11 @@ struct home_view: View {
         server_password = ""
         chosen = nil
         kind = .app
+    }
+
+    func _00319_leave() {
+        model.note = nil
+        _00316_reset()
     }
 
     func _00317_server_fields() -> some View {

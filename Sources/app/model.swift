@@ -48,8 +48,22 @@ final class vault_model: ObservableObject {
     }
 
     func _00203_fail(_ error: Error) {
-        let text = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-        _00202_say(false, text)
+        _00202_say(false, _00207_text(error))
+    }
+
+    func _00207_text(_ error: Error) -> String {
+        (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+    }
+
+    // One message for the whole import, so that a good file never hides a failed one.
+    func _00208_report(_ done: Int, of total: Int, _ noun: String, failed: [String]) {
+        if failed.isEmpty {
+            _00202_say(true, "\(done) \(noun)\(done == 1 ? "" : "s") encrypted")
+            return
+        }
+        var lines = ["\(done) of \(total) \(noun)\(total == 1 ? "" : "s") encrypted"] + failed.prefix(5)
+        if failed.count > 5 { lines.append("and \(failed.count - 5) more failed") }
+        _00202_say(false, lines.joined(separator: "\n"))
     }
 
     static func _00204_app_dir(_ id: UUID) -> URL {
@@ -91,6 +105,7 @@ final class vault_model: ObservableObject {
 
     func _00210_create(_ record: vault_record, password: String, server_password: String) async {
         stage = "making keys"
+        note = nil
         defer { stage = nil }
         var record = record
         do {
@@ -156,6 +171,7 @@ final class vault_model: ObservableObject {
 
     func _00213_add_server(name: String, url: String, user: String, password: String) async {
         stage = "checking server"
+        note = nil
         defer { stage = nil }
         let record = vault_record(name: name, kind: .server, url: url, user: user)
         keychain._00100_set(record.id.uuidString, password)
@@ -182,6 +198,7 @@ final class vault_model: ObservableObject {
 
     func _00215_unlock(_ record: vault_record, password: String) async -> Bool {
         stage = "unlocking"
+        note = nil
         defer { stage = nil }
         do {
             let store = try _00205_store(record)
@@ -206,6 +223,7 @@ final class vault_model: ObservableObject {
     func _00221_lock() {
         session = nil
         open_record = nil
+        note = nil
         path = []
         entries = []
         _00206_release()
@@ -240,6 +258,7 @@ final class vault_model: ObservableObject {
         guard let session else { return }
         let target = dir
         var done = 0
+        var failed: [String] = []
         for (i, url) in urls.enumerated() {
             stage = "encrypting \(i + 1)/\(urls.count)"
             let scoped = url.startAccessingSecurityScopedResource()
@@ -249,12 +268,12 @@ final class vault_model: ObservableObject {
                 _ = try await session._02021_import(local, name: url.lastPathComponent, in: target)
                 done += 1
             } catch {
-                _00203_fail(error)
+                failed.append("\(url.lastPathComponent): \(_00207_text(error))")
             }
             if scoped { url.stopAccessingSecurityScopedResource() }
         }
         stage = nil
-        if done > 0 { _00202_say(true, "\(done) file\(done == 1 ? "" : "s") encrypted") }
+        _00208_report(done, of: urls.count, "file", failed: failed)
         await _00230_refresh()
     }
 
@@ -276,21 +295,22 @@ final class vault_model: ObservableObject {
         guard let session else { return }
         let target = dir
         var done = 0
+        var failed: [String] = []
         for (i, item) in items.enumerated() {
             stage = "encrypting \(i + 1)/\(items.count)"
             do {
                 guard let media = try await item.loadTransferable(type: picked_media.self) else {
-                    throw vault_error.store("could not read item \(i + 1) from Photos")
+                    throw vault_error.store("could not read it from Photos")
                 }
                 defer { try? FileManager.default.removeItem(at: media.url.deletingLastPathComponent()) }
                 _ = try await session._02021_import(media.url, name: media.url.lastPathComponent, in: target)
                 done += 1
             } catch {
-                _00203_fail(error)
+                failed.append("item \(i + 1): \(_00207_text(error))")
             }
         }
         stage = nil
-        if done > 0 { _00202_say(true, "\(done) item\(done == 1 ? "" : "s") encrypted") }
+        _00208_report(done, of: items.count, "item", failed: failed)
         await _00230_refresh()
     }
 
