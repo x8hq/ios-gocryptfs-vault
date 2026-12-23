@@ -17,8 +17,7 @@ struct browser_view: View {
         VStack(spacing: 16) {
             _00320_top()
             if let note = model.note {
-                banner_view(note: note)
-                    .onTapGesture { model.note = nil }
+                banner_view(note: note) { model.note = nil }
             }
             ScrollView {
                 VStack(spacing: 8) {
@@ -37,16 +36,10 @@ struct browser_view: View {
             }
             .refreshable { await model._00230_refresh() }
             if let stage = model.stage {
-                HStack(spacing: 8) {
-                    spinner_view().foregroundStyle(palette.gold)
-                    Text(stage).font(_00011_mono(12)).foregroundStyle(palette.muted)
-                }
-                .frame(height: 24)
+                _00307_stage(stage)
             }
             _00322_actions()
         }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 8)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             switch result {
             case .success(let urls): Task { await model._00240_import(urls) }
@@ -89,117 +82,100 @@ struct browser_view: View {
     }
 
     func _00320_top() -> some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                Button {
-                    if model.path.isEmpty { model._00221_lock() } else { model._00232_back() }
-                } label: {
-                    Text(model.path.isEmpty ? glyph.lock : glyph.back)
-                        .font(_00013_icon(16))
+        HStack(spacing: 12) {
+            if !model.path.isEmpty {
+                Button { model._00232_back() } label: {
+                    _00309_icon(glyph.back, 16)
                         .foregroundStyle(palette.gold)
-                        .frame(width: 40, height: 40)
-                        .background(palette.card)
-                        .overlay(Rectangle().stroke(palette.line, lineWidth: 2))
+                        .frame(width: 44, height: 44)
+                        ._00308_card()
                 }
-                .buttonStyle(.plain)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text((model.open_record?.name ?? "VAULT").uppercased())
-                        .font(_00012_mono_bold(16))
-                        .tracking(2)
-                        .foregroundStyle(palette.gold)
-                        .lineLimit(1)
-                    Text("/" + model.path.map(\.name).joined(separator: "/"))
-                        .font(_00011_mono(11))
-                        .foregroundStyle(palette.muted)
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                }
-                Spacer(minLength: 0)
-                Button { model._00221_lock() } label: {
-                    HStack(spacing: 6) {
-                        Text(glyph.lock).font(_00013_icon(12))
-                        Text("LOCK").font(_00012_mono_bold(11)).tracking(2)
-                    }
-                    .foregroundStyle(palette.bg)
-                    .padding(.horizontal, 12)
-                    .frame(height: 40)
-                    .background(palette.gold)
-                }
-                .buttonStyle(.plain)
+                .buttonStyle(flat_button_style())
+                .accessibilityLabel("Back")
             }
+            VStack(alignment: .leading, spacing: 2) {
+                Text((model.open_record?.name ?? "VAULT").uppercased())
+                    .font(_00012_mono_bold(16))
+                    .tracking(2)
+                    .foregroundStyle(palette.gold)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                Text("/" + model.path.map(\.name).joined(separator: "/"))
+                    .font(_00011_mono(11))
+                    .foregroundStyle(palette.muted)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+            }
+            Spacer(minLength: 0)
+            Button { model._00221_lock() } label: {
+                HStack(spacing: 6) {
+                    _00309_icon(glyph.lock, 12)
+                    Text("LOCK").font(_00012_mono_bold(11)).tracking(2)
+                }
+                .foregroundStyle(palette.bg)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .background(palette.gold)
+            }
+            .buttonStyle(flat_button_style())
+            .fixedSize()
         }
         .padding(.top, 8)
     }
 
     func _00321_row(_ entry: vault_entry) -> some View {
-        Button {
-            if entry.is_dir {
-                model._00231_enter(entry)
-            } else {
-                Task { if let url = await model._00246_decrypt(entry) { preview = url } }
-            }
-        } label: {
-            HStack(spacing: 12) {
-                Text(entry.is_dir ? glyph.folder : glyph.file)
-                    .font(_00013_icon(16))
-                    .foregroundStyle(entry.is_dir ? palette.gold : palette.gold_dim)
-                    .frame(width: 24)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(entry.name)
-                        .font(_00012_mono_bold(13))
-                        .foregroundStyle(palette.text)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if !entry.is_dir {
-                        Text(_00305_size(entry.size))
-                            .font(_00011_mono(11))
-                            .foregroundStyle(palette.muted)
-                    }
-                }
-                Spacer(minLength: 0)
-                if entry.is_dir {
-                    Text(glyph.right).font(_00013_icon(12)).foregroundStyle(palette.gold_dim)
-                }
-            }
-            .padding(12)
-            .background(palette.card)
-            .overlay(Rectangle().stroke(palette.line, lineWidth: 2))
-        }
-        .buttonStyle(.plain)
-        .disabled(model.busy)
-        .contextMenu {
-            if !entry.is_dir {
-                Button {
-                    Task { if let url = await model._00246_decrypt(entry) { preview = url } }
-                } label: { Label("Open", systemImage: "eye") }
-                Button {
-                    Task { if let url = await model._00246_decrypt(entry) { sharing = url } }
-                } label: { Label("Share / Save", systemImage: "square.and.arrow.up") }
-            }
+        HStack(spacing: 0) {
             Button {
-                new_name = entry.name
-                renaming = entry
-            } label: { Label("Rename", systemImage: "pencil") }
-            Button(role: .destructive) { deleting = entry } label: { Label("Delete", systemImage: "trash") }
+                if entry.is_dir {
+                    model._00231_enter(entry)
+                } else {
+                    Task { if let url = await model._00246_decrypt(entry) { preview = url } }
+                }
+            } label: {
+                row_view(icon: entry.is_dir ? glyph.folder : glyph.file, color: entry.is_dir ? palette.gold : palette.gold_dim,
+                         title: entry.name, detail: entry.is_dir ? "" : _00305_size(entry.size))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(entry.is_dir ? "Opens the folder" : "Opens the file")
+            _00323_more(entry.name) { _00326_entry_menu(entry) }
         }
+        ._00308_card()
+        .contextMenu { _00326_entry_menu(entry) }
+        .disabled(model.busy)
+    }
+
+    @ViewBuilder
+    func _00326_entry_menu(_ entry: vault_entry) -> some View {
+        if !entry.is_dir {
+            Button {
+                Task { if let url = await model._00246_decrypt(entry) { preview = url } }
+            } label: { Label("Open", systemImage: "eye") }
+            Button {
+                Task { if let url = await model._00246_decrypt(entry) { sharing = url } }
+            } label: { Label("Share / Save", systemImage: "square.and.arrow.up") }
+        }
+        Button {
+            new_name = entry.name
+            renaming = entry
+        } label: { Label("Rename", systemImage: "pencil") }
+        Button(role: .destructive) { deleting = entry } label: { Label("Delete", systemImage: "trash") }
     }
 
     func _00322_actions() -> some View {
         HStack(spacing: 8) {
             Button { picking = true } label: { _00302_outline(glyph.file_import, "FILES") }
-                .buttonStyle(.plain)
+                .buttonStyle(flat_button_style())
             PhotosPicker(selection: $photo_items, maxSelectionCount: 50, matching: .any(of: [.images, .videos])) {
                 _00302_outline(glyph.photos, "PHOTOS")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(flat_button_style())
             Button {
                 new_name = ""
                 naming = true
             } label: { _00302_outline(glyph.folder_plus, "FOLDER") }
-                .buttonStyle(.plain)
+                .buttonStyle(flat_button_style())
         }
         .disabled(model.busy)
-        .opacity(model.busy ? 0.5 : 1)
     }
 
     func _00325_drop(_ url: URL?) {

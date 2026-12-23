@@ -5,15 +5,13 @@ struct root_view: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        ZStack {
-            palette.bg.ignoresSafeArea()
+        screen_view {
             if model.session != nil {
                 browser_view(model: model)
             } else {
                 home_view(model: model)
             }
         }
-        .preferredColorScheme(.dark)
         .onChange(of: phase) { value in
             if value == .background { model._00221_lock() }
         }

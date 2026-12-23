@@ -6,7 +6,7 @@ iOS app for gocryptfs vaults, built with `swiftc`, without an Xcode project.
 ## Code
 
 - `Kit/` is the submodule [ios-app-kit](https://github.com/x8hq/ios-app-kit):
-  theme, spinner, fonts, build script and workflow. Never copy its files into
+  theme, UI parts, fonts, build script and workflow. Never copy its files into
   this repo; change them there. The commit after the `@` in
   `.github/workflows/build.yml` is always the commit of the submodule.
 - `Sources/vault/` has no UI code and also builds on Linux, for the tests.

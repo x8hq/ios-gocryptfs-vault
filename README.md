@@ -49,7 +49,7 @@ Tests the vault code on Linux or macOS, also against a vault made by `gocryptfs`
     Sources/vault/      gocryptfs format, and the stores: app, files, WebDAV
     Tests/              tests of Sources/vault
     Package.swift       only for `swift test`
-    Kit/                shared theme, fonts, build script and workflow (submodule, x8hq/ios-app-kit)
+    Kit/                shared theme, UI parts, fonts, build script and workflow (submodule, x8hq/ios-app-kit)
     Assets.xcassets/    app icon (light, dark, tinted)
     Info.plist          app manifest
     .github/workflows/  build and test
